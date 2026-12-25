@@ -13,7 +13,7 @@ const gains = (L, note = '') => L.length ? `<div class="gains">${L.map(([k, n], 
 const Talk = {
   on: false, busy: false, line: [], done: null,
   add(fn, first) { first ? this.line.unshift(fn) : this.line.push(fn); this.next(); },
-  async next() { if (this.busy || !this.line.length) return; this.busy = true; const f = this.line.shift(); try { await f(); } catch (e) { console.error(e); } this.hide(); this.busy = false; if (this.line.length) setTimeout(() => this.next(), 240); },
+  async next() { if (this.busy || !this.line.length) return; this.busy = true; if (Game.placing) Game.stopPlacing(); const f = this.line.shift(); try { await f(); } catch (e) { console.error(e); } this.hide(); this.busy = false; if (this.line.length) setTimeout(() => this.next(), 240); },
   card(html, cls = '') { if (Game.away && cls !== 'away') return Promise.resolve('gone'); return new Promise(done => { const o = $('#over'); o.innerHTML = html; o.className = 'on ' + cls; document.body.classList.add('talk'); this.on = true; this.done = done; if (Guide.now) Guide.hide(); setTimeout(() => { if (this.done === done && matchMedia('(hover: hover)').matches) $('#over .btn, #over .pick, #over .oathc')?.focus({ preventScroll: true }); }, 60); }); },
   pick(v) { const d = this.done; this.done = null; d?.(v); }, hide() { $('#over').className = ''; document.body.classList.remove('talk'); this.on = false; this.done = null; }, clear() { this.line.length = 0; this.pick('gone'); },
 
@@ -71,7 +71,7 @@ const Talk = {
   over(why) {
     const sim = Game.sim; this.line.length = 0; this.pick('gone'); this.add(async () => {
       Panel.close(1); Atlas.close(1); Sound.music('sad'); await nap(900); await Show.open('over'); await nap(1700); Sound.say('over'); const D = Save.d.dawns, a = await this.cine(`<div class="card"><div class="in scroll"><h2>${why === 'empty' ? 'The valley is silent' : 'Nobody believes anymore'}</h2><p>${why === 'empty' ? 'The snow covers the paths, one after the other. Somewhere Ash is howling. But a fire that has burned once can burn again.' : 'One morning the gate stands open and the tracks lead south. Hope can freeze too. But nobody says it has to end like this.'}</p>${this.stats(sim)}${D.map((d, i) => `<button class="btn ${i ? 'blue' : ''} wide" style="margin-bottom:12px" data-do="talk:d${i}">Back to the dawn of day ${d[0]}</button>`).join('')}<button class="btn blue wide" data-do="talk:new">Leave it to the snow</button></div></div>`);
-      this.hide(); if (a[0] === 'd') Game.back(+a.slice(1)); else { Save.keep(sim); Save.cash(); Save.d.game = null; Save.d.dawns = []; Save.write(); Game.toTitle(); }
+      this.hide(); if (a === 'gone') return; if (a[0] === 'd') Game.back(+a.slice(1)); else { Save.keep(sim); Save.cash(); Save.d.game = null; Save.d.dawns = []; Save.write(); Game.toTitle(); }
     });
   },
   /* the Beacon is ready before the Great Frost is over: its light goes on, but nobody can see it yet */

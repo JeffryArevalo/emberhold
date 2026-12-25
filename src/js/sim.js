@@ -83,7 +83,11 @@ class Sim {
   room(kind) { const own = PADS.some(p => p.only === kind); return PADS.some(p => (own ? p.only === kind : !p.only) && !this.at(p.id) && this.open(p.id)); }
   build(kind, pad) { const D = BUILD[kind]; if (!D || this.at(pad) || !this.open(pad) || (PAD[pad].only || kind) !== kind || (!PAD[pad].only && PADS.some(p => p.only === kind)) || this.why(kind) || !this.can(this.cost(kind))) return null; this.pay(this.cost(kind)); const b = { id: this.s.nid++, k: kind, pad, lv: 0, to: 1, left: D.hours[0], all: D.hours[0], want: -1, acc: 0 }; this.s.b.push(b); this.say('start', b); return b; }
   upgrade(b) { const D = BUILD[b.k], lv = b.lv + 1; if (b.to || lv > D.cost.length || this.why(b.k, lv) || !this.can(D.cost[lv - 1])) return false; this.pay(D.cost[lv - 1]); b.to = lv; b.left = b.all = D.hours[lv - 1]; this.say('start', b); return true; }
-  upFurnace() { const f = this.s.fur, n = FURNACE[f.lv + 1]; if (f.to || !n || !this.can(n.cost)) return false; this.pay(n.cost); f.to = f.lv + 1; f.left = f.all = n.hours; this.say('start', null); return true; }
+  /* whoever gives the first wood to the Furnace could not build anything any more, and the fire would go out */
+  furWhy() { return this.s.fur.lv === 1 && !this.s.b.some(b => b.k === 'sawmill') ? 'First a sawmill' : ''; }
+  /* no sawmill, and not enough wood for one: now every tree helps */
+  get poor() { return this.s.st.burnt > 0 && !this.s.b.some(b => b.k === 'sawmill') && !this.can(this.cost('sawmill')); }
+  upFurnace() { const f = this.s.fur, n = FURNACE[f.lv + 1]; if (f.to || !n || this.furWhy() || !this.can(n.cost)) return false; this.pay(n.cost); f.to = f.lv + 1; f.left = f.all = n.hours; this.say('start', null); return true; }
   move(b, pad) { if (b.to || this.at(pad) || PAD[pad].only || PAD[b.pad].only || !this.open(pad)) return false; b.pad = pad; b.to = b.lv; b.left = b.all = 2.5; this.house(); this.say('moved', b); return true; }
   remove(b) { const D = BUILD[b.k]; for (let i = 0; i < Math.max(1, b.lv); i++) for (const k in D.cost[i]) this.gain(k, Math.floor(D.cost[i][k] * (b.lv ? .5 : 1)), 1); for (const p of this.s.p) { if (p.job === b.id) p.job = 0; if (p.home === b.id) p.home = 0; } this.s.b.splice(this.s.b.indexOf(b), 1); this.house(); this.say('gone', b); }
   buildRate() { const idle = this.s.p.filter(p => !p.job && this.able(p)).length; return clamp(.55 + .24 * idle, .55, 2) * (this.has('w4') ? 1.4 : 1) * (this.s.oath.makers ? 1.15 : 1) * (this.hour > 6 && this.hour < 21 ? 1 : .4); }
@@ -171,7 +175,7 @@ class Sim {
   hourly(wx) {
     const s = this.s, d = this.dice, h = Math.floor(this.hour), day = this.day; this.crew(); if (s.oath.watch && h === 21) s.res.coal = Math.max(0, s.res.coal - 6);
     // storms
-    const st = wx.storm > .45; if (st && !s.inStorm) { s.inStorm = true; s.stormIll = 0; this.say('storm', wx.frost > .3); } if (!st && s.inStorm && wx.storm < .2 && wx.frost < .2) { s.inStorm = false; s.storms++; if (!s.stormIll) { s.st.stormok++; this.medal('storm'); } this.mood(5, 'We made it through the storm', 40); this.say('calm'); }
+    const st = wx.storm > .45; if (st && !s.inStorm) { s.inStorm = true; s.stormIll = 0; this.say('storm', wx.frost > .3); } if (!st && s.inStorm && wx.storm < .2 && wx.frost < .2) { s.inStorm = false; s.storms++; if (!s.stormIll) { s.st.stormok++; this.medal('storm'); } this.mood(5, 'We made it through the storm', 40); this.say('calm', s.frost === 1); }
     if (s.frost === 0 && wx.frost > .3 && s.t < 26 * 24) { s.frost = 1; this.say('frost'); } if (s.frost === 1 && wx.frost < .05) { s.frost = 2; this.mood(20, 'The Great Frost is over', 120); this.medal('frost'); this.say('thaw'); }
     if (wx.frost < .1 && s.t < 26 * 24) for (const [a] of [...this.stormsOf(), [WINTER.frost[0] * 24]]) if (Math.abs(s.t - (a - 9)) < .5) this.say('warn', a > 480 ? 'frost' : 'storm', 9);
     // people at the gate
